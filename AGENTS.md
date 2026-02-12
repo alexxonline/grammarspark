@@ -15,6 +15,7 @@
 - Requires OPENROUTER_API_KEY environment variable (.env file has it)
 - API endpoint: POST /api/analyze
 - Returns grammar errors with original text, suggestions, explanations, and character positions
+- IMPORTANT: The AI's character indices (start_index, end_index) are often inaccurate. The frontend must correct these by searching for the actual position of `error.original` in the text. Use a position-tracking approach to handle duplicate words correctly - each occurrence needs its own position tracked to avoid all errors pointing to the first occurrence.
 
 ## Frontend Tips
 - Use contenteditable div for text editors that need inline styling/highlighting (not textarea)

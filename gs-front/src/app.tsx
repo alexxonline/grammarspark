@@ -71,6 +71,60 @@ export function App() {
     }
   }, [])
 
+  const correctErrorIndices = useCallback((apiErrors: GrammarError[], text: string): GrammarError[] => {
+    const sortedByApiIndex = [...apiErrors].sort((a, b) => a.start_index - b.start_index)
+    const correctedErrors: GrammarError[] = []
+    const usedPositions = new Set<number>()
+    
+    sortedByApiIndex.forEach(err => {
+      let actualStart = -1
+      
+      const apiStart = Math.max(0, Math.min(err.start_index, text.length - 1))
+      const searchStart = Math.max(0, apiStart - 10)
+      const nearbyIndex = text.indexOf(err.original, searchStart)
+      if (nearbyIndex !== -1 && Math.abs(nearbyIndex - apiStart) <= 20) {
+        actualStart = nearbyIndex
+      }
+      
+      if (actualStart === -1) {
+        let searchPos = 0
+        while (searchPos < text.length) {
+          const foundIndex = text.indexOf(err.original, searchPos)
+          if (foundIndex === -1) break
+          
+          let alreadyUsed = false
+          for (const used of usedPositions) {
+            if (foundIndex >= used && foundIndex < used + err.original.length) {
+              alreadyUsed = true
+              break
+            }
+            if (used >= foundIndex && used < foundIndex + err.original.length) {
+              alreadyUsed = true
+              break
+            }
+          }
+          
+          if (!alreadyUsed) {
+            actualStart = foundIndex
+            break
+          }
+          searchPos = foundIndex + 1
+        }
+      }
+      
+      if (actualStart !== -1) {
+        correctedErrors.push({
+          ...err,
+          start_index: actualStart,
+          end_index: actualStart + err.original.length
+        })
+        usedPositions.add(actualStart)
+      }
+    })
+    
+    return correctedErrors
+  }, [])
+
   const analyzeText = useCallback(async () => {
     const text = editorRef.current?.textContent || ''
     if (!text.trim()) return
@@ -91,14 +145,15 @@ export function App() {
       }
 
       const data = await response.json()
-      setErrors(data.errors)
+      const corrected = correctErrorIndices(data.errors, text)
+      setErrors(corrected)
       setPlainText(text)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [correctErrorIndices])
 
   useEffect(() => {
     if (errors.length > 0 && editorRef.current && plainText) {
