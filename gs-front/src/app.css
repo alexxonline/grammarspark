@@ -1,0 +1,146 @@
+.container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2rem;
+  text-align: center;
+}
+
+h1 {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(135deg, #673ab7, #9c27b0);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.subtitle {
+  color: #888;
+  margin-bottom: 2rem;
+}
+
+.editor-container {
+  position: relative;
+  margin-bottom: 1.5rem;
+}
+
+.text-input {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1rem;
+  font-family: inherit;
+  border: 2px solid #333;
+  border-radius: 8px;
+  background-color: #1a1a1a;
+  color: inherit;
+  resize: vertical;
+  min-height: 300px;
+  box-sizing: border-box;
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: #673ab7;
+}
+
+.highlighted-output {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1rem;
+  font-family: inherit;
+  min-height: 100px;
+  text-align: left;
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  margin-top: 1rem;
+  border: 2px solid #333;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.grammar-error {
+  text-decoration: underline;
+  text-decoration-color: #ef4444;
+  text-decoration-style: wavy;
+  text-decoration-thickness: 2px;
+  cursor: help;
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.analyze-btn {
+  padding: 0.8em 2em;
+  font-size: 1.1rem;
+  font-weight: 600;
+  background: linear-gradient(135deg, #673ab7, #9c27b0);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.analyze-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px rgba(103, 58, 183, 0.4);
+}
+
+.analyze-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.error-message {
+  color: #ef4444;
+  margin-top: 1rem;
+  padding: 0.5rem;
+  background-color: rgba(239, 68, 68, 0.1);
+  border-radius: 4px;
+}
+
+.errors-list {
+  margin-top: 2rem;
+  text-align: left;
+  background-color: #1a1a1a;
+  padding: 1.5rem;
+  border-radius: 8px;
+  border: 2px solid #333;
+}
+
+.errors-list h3 {
+  margin-top: 0;
+  color: #673ab7;
+}
+
+.errors-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.errors-list li {
+  padding: 1rem;
+  margin-bottom: 0.5rem;
+  background-color: #242424;
+  border-radius: 6px;
+  border-left: 3px solid #ef4444;
+}
+
+.errors-list li p {
+  margin: 0.5rem 0 0 0;
+  color: #888;
+  font-size: 0.9rem;
+}
+
+@media (prefers-color-scheme: light) {
+  .text-input,
+  .highlighted-output,
+  .errors-list,
+  .errors-list li {
+    background-color: #f5f5f5;
+    border-color: #ddd;
+  }
+  
+  .grammar-error {
+    background-color: rgba(239, 68, 68, 0.1);
+  }
+}
