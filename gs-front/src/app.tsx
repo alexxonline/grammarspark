@@ -9,13 +9,67 @@ interface GrammarError {
   end_index: number
 }
 
+const TONES = [
+  { key: 'casual', label: 'Casual' },
+  { key: 'professional', label: 'Professional' },
+  { key: 'direct', label: 'Direct' },
+  { key: 'friendly', label: 'Friendly' },
+  { key: 'empathetic', label: 'Empathetic' },
+  { key: 'diplomatic', label: 'Diplomatic' },
+  { key: 'constructive', label: 'Constructive' },
+  { key: 'confident', label: 'Confident' },
+  { key: 'assertive', label: 'Assertive' },
+  { key: 'persuasive', label: 'Persuasive' },
+  { key: 'inspirational', label: 'Inspirational' },
+  { key: 'detailed', label: 'Detailed' },
+  { key: 'instructive', label: 'Instructive' },
+  { key: 'simplify', label: 'Simplify it' },
+  { key: 'shorten', label: 'Shorten it' },
+] as const
+
+type ToneKey = typeof TONES[number]['key']
+
 export function App() {
   const [errors, setErrors] = useState<GrammarError[]>([])
   const [loading, setLoading] = useState(false)
+  const [toneLoading, setToneLoading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [hasText, setHasText] = useState(false)
   const editorRef = useRef<HTMLDivElement>(null)
   const [plainText, setPlainText] = useState('')
+  const [wordCount, setWordCount] = useState(0)
+
+  const changeTone = useCallback(async (tone: ToneKey) => {
+    const text = editorRef.current?.textContent || ''
+    if (!text.trim()) return
+    
+    setToneLoading(tone)
+    setError(null)
+    
+    try {
+      const response = await fetch('/api/tone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, tone })
+      })
+      
+      if (!response.ok) {
+        throw new Error('Failed to change tone')
+      }
+      
+      const data = await response.json()
+      if (editorRef.current) {
+        editorRef.current.textContent = data.text
+        setPlainText(data.text)
+        setWordCount(data.text.trim().split(/\s+/).filter(Boolean).length)
+      }
+      setErrors([])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred')
+    } finally {
+      setToneLoading(null)
+    }
+  }, [])
 
   const analyzeText = useCallback(async () => {
     const text = editorRef.current?.textContent || ''
@@ -117,7 +171,9 @@ export function App() {
   }, [handleErrorClick])
 
   const handleInput = () => {
-    setHasText(!!editorRef.current?.textContent?.trim())
+    const text = editorRef.current?.textContent || ''
+    setHasText(!!text.trim())
+    setWordCount(text.trim().split(/\s+/).filter(Boolean).length)
     if (errors.length > 0) {
       setErrors([])
     }
@@ -136,6 +192,8 @@ export function App() {
         data-placeholder="Enter your text here..."
       />
 
+      <div class="word-count">{wordCount} word{wordCount !== 1 ? 's' : ''}</div>
+
       <button 
         class="analyze-btn" 
         onClick={analyzeText}
@@ -143,6 +201,19 @@ export function App() {
       >
         {loading ? 'Analyzing...' : 'Analyze'}
       </button>
+
+      <div class="tone-buttons">
+        {TONES.map(tone => (
+          <button
+            key={tone.key}
+            class={`tone-btn ${toneLoading === tone.key ? 'loading' : ''}`}
+            onClick={() => changeTone(tone.key)}
+            disabled={toneLoading !== null || !hasText}
+          >
+            {toneLoading === tone.key ? '...' : tone.label}
+          </button>
+        ))}
+      </div>
 
       {error && <div class="error-message">{error}</div>}
 
