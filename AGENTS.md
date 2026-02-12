@@ -15,3 +15,9 @@
 - Requires OPENROUTER_API_KEY environment variable (.env file has it)
 - API endpoint: POST /api/analyze
 - Returns grammar errors with original text, suggestions, explanations, and character positions
+
+## Frontend Tips
+- Use contenteditable div for text editors that need inline styling/highlighting (not textarea)
+- When checking refs for conditional UI (like disabling a button), use state instead of ref.current - refs don't trigger re-renders
+- For contenteditable placeholders, use CSS `:empty::before` with `attr(data-placeholder)`
+- When storing JSON in HTML data attributes, use `btoa(encodeURIComponent(json))` to encode and `JSON.parse(decodeURIComponent(atob(encoded)))` to decode - this avoids issues with quotes and special characters being corrupted by HTML escaping

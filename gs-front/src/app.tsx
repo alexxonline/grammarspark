@@ -57,7 +57,8 @@ export function App() {
           html += escapeHtml(plainText.slice(lastIndex, err.start_index))
         }
         const escapedOriginal = escapeHtml(plainText.slice(err.start_index, err.end_index))
-        html += `<span class="grammar-error" title="${escapeHtml(err.suggestion)}\n\n${escapeHtml(err.explanation)}">${escapedOriginal}</span>`
+        const encodedErr = btoa(encodeURIComponent(JSON.stringify(err)))
+        html += `<span class="grammar-error" data-error="${encodedErr}" title="${escapeHtml(err.suggestion)}\n\n${escapeHtml(err.explanation)}">${escapedOriginal}</span>`
         lastIndex = err.end_index
       })
 
@@ -65,17 +66,55 @@ export function App() {
         html += escapeHtml(plainText.slice(lastIndex))
       }
 
-      const selection = window.getSelection()
-      const range = selection?.rangeCount ? selection.getRangeAt(0) : null
-      const cursorPos = range ? getCaretPosition(editorRef.current, range) : null
-
       editorRef.current.innerHTML = html
-
-      if (cursorPos !== null && cursorPos > 0) {
-        setCaretPosition(editorRef.current, cursorPos)
-      }
     }
   }, [errors, plainText])
+
+  const handleErrorClick = useCallback((e: Event) => {
+    const target = e.target as HTMLElement
+    const errorSpan = target.closest('.grammar-error') as HTMLElement | null
+    if (!errorSpan) return
+
+    const dataError = errorSpan.getAttribute('data-error')
+    if (!dataError) return
+
+    try {
+      const err: GrammarError = JSON.parse(decodeURIComponent(atob(dataError)))
+      const currentText = editorRef.current?.textContent || ''
+      const newText = currentText.slice(0, err.start_index) + err.suggestion + currentText.slice(err.end_index)
+      
+      if (editorRef.current) {
+        editorRef.current.textContent = newText
+      }
+      
+      setErrors(prev => {
+        const updated = prev.filter(e => e.start_index !== err.start_index || e.end_index !== err.end_index)
+        if (updated.length === 0) {
+          setPlainText('')
+          return []
+        }
+        const offset = err.suggestion.length - (err.end_index - err.start_index)
+        const adjusted = updated.map(e => {
+          if (e.start_index > err.end_index) {
+            return { ...e, start_index: e.start_index + offset, end_index: e.end_index + offset }
+          }
+          return e
+        })
+        setPlainText(newText)
+        return adjusted
+      })
+    } catch {
+      console.error('Failed to parse error data')
+    }
+  }, [])
+
+  useEffect(() => {
+    const editor = editorRef.current
+    if (editor) {
+      editor.addEventListener('click', handleErrorClick)
+      return () => editor.removeEventListener('click', handleErrorClick)
+    }
+  }, [handleErrorClick])
 
   const handleInput = () => {
     setHasText(!!editorRef.current?.textContent?.trim())
@@ -128,47 +167,4 @@ function escapeHtml(text: string): string {
   const div = document.createElement('div')
   div.textContent = text
   return div.innerHTML
-}
-
-function getCaretPosition(element: HTMLElement, range: Range): number {
-  const preCaretRange = range.cloneRange()
-  preCaretRange.selectNodeContents(element)
-  preCaretRange.setEnd(range.endContainer, range.endOffset)
-  return preCaretRange.toString().length
-}
-
-function setCaretPosition(element: HTMLElement, position: number): void {
-  const range = document.createRange()
-  const selection = window.getSelection()
-  
-  let charCount = 0
-  let found = false
-  
-  function traverseNodes(node: Node): boolean {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const nextCount = charCount + (node as Text).length
-      if (position <= nextCount) {
-        range.setStart(node, position - charCount)
-        range.collapse(true)
-        found = true
-        return true
-      }
-      charCount = nextCount
-    } else {
-      for (const child of Array.from(node.childNodes)) {
-        if (traverseNodes(child)) return true
-      }
-    }
-    return false
-  }
-  
-  traverseNodes(element)
-  
-  if (!found) {
-    range.selectNodeContents(element)
-    range.collapse(false)
-  }
-  
-  selection?.removeAllRanges()
-  selection?.addRange(range)
 }

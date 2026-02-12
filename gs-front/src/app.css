@@ -54,9 +54,14 @@ h1 {
   text-decoration-color: #ef4444;
   text-decoration-style: wavy;
   text-decoration-thickness: 2px;
-  cursor: help;
+  cursor: pointer;
   background-color: rgba(239, 68, 68, 0.15);
   border-radius: 2px;
+  transition: background-color 0.2s;
+}
+
+.grammar-error:hover {
+  background-color: rgba(239, 68, 68, 0.3);
 }
 
 .analyze-btn {
