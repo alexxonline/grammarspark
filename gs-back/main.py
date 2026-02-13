@@ -31,8 +31,17 @@ class GrammarError(BaseModel):
     start_index: int
     end_index: int
 
+class ReadabilityMetrics(BaseModel):
+    reading_level: str
+    sentence_complexity: str
+    passive_voice_density: str
+    jargon_density: str
+    fluff_score: str
+    readability_score: float
+
 class AnalyzeResponse(BaseModel):
     errors: list[GrammarError]
+    metrics: ReadabilityMetrics
 
 class ToneResponse(BaseModel):
     text: str
@@ -64,28 +73,42 @@ async def analyze_text(request: AnalyzeRequest):
     if not api_key:
         raise HTTPException(status_code=500, detail="OPENROUTER_API_KEY not configured")
     
-    system_prompt = """You are an English grammar expert. Analyze the given text for grammar errors and return a JSON response.
+    system_prompt = """You are an English grammar and readability expert. Analyze the given text and return a JSON response with two parts:
 
-For each error found, provide:
+1. GRAMMAR ERRORS - For each error found, provide:
 - original: the exact text with the error
 - suggestion: the corrected version
 - explanation: brief explanation of the error
 - start_index: character position where the error starts (0-based)
 - end_index: character position where the error ends (exclusive)
 
-Return a JSON object with an "errors" array. If no errors found, return {"errors": []}.
+2. READABILITY METRICS:
+- reading_level: one of "Elementary", "Middle School", "High School", "College", "Graduate"
+- sentence_complexity: one of "Simple", "Moderate", "Complex"
+- passive_voice_density: one of "Low", "Medium", "High"
+- jargon_density: one of "Minimal", "Moderate", "Heavy"
+- fluff_score: one of "Concise", "Moderate", "Verbose"
+- readability_score: a number from 0-100 where 0 is very hard to read and 100 is very easy to read
 
-Example output:
+Return a JSON object with "errors" array and "metrics" object. Example:
 {
   "errors": [
     {
       "original": "He go to school",
       "suggestion": "He goes to school",
-      "explanation": "Subject-verb agreement error. Third person singular requires 'goes'.",
+      "explanation": "Subject-verb agreement error.",
       "start_index": 0,
       "end_index": 14
     }
-  ]
+  ],
+  "metrics": {
+    "reading_level": "High School",
+    "sentence_complexity": "Moderate",
+    "passive_voice_density": "Low",
+    "jargon_density": "Minimal",
+    "fluff_score": "Concise",
+    "readability_score": 75
+  }
 }
 
 Only return the JSON object, no additional text."""
@@ -117,9 +140,30 @@ Only return the JSON object, no additional text."""
         import json
         try:
             result = json.loads(content)
-            return AnalyzeResponse(errors=result.get("errors", []))
+            metrics_data = result.get("metrics", {
+                "reading_level": "High School",
+                "sentence_complexity": "Moderate",
+                "passive_voice_density": "Low",
+                "jargon_density": "Minimal",
+                "fluff_score": "Concise",
+                "readability_score": 50.0
+            })
+            return AnalyzeResponse(
+                errors=result.get("errors", []),
+                metrics=ReadabilityMetrics(**metrics_data)
+            )
         except json.JSONDecodeError:
-            return AnalyzeResponse(errors=[])
+            return AnalyzeResponse(
+                errors=[],
+                metrics=ReadabilityMetrics(
+                    reading_level="High School",
+                    sentence_complexity="Moderate",
+                    passive_voice_density="Low",
+                    jargon_density="Minimal",
+                    fluff_score="Concise",
+                    readability_score=50.0
+                )
+            )
 
 @app.post("/api/tone", response_model=ToneResponse)
 async def change_tone(request: ToneRequest):

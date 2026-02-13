@@ -137,6 +137,78 @@ h1 {
   border-radius: 4px;
 }
 
+.metrics-panel {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  background-color: #1a1a1a;
+  border-radius: 8px;
+  border: 2px solid #333;
+}
+
+.readability-meter {
+  margin-bottom: 1.5rem;
+}
+
+.meter-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  overflow: visible;
+}
+
+.meter-gradient {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(to right, #22c55e, #eab308, #ef4444);
+}
+
+.meter-indicator {
+  position: absolute;
+  top: -4px;
+  width: 4px;
+  height: 20px;
+  background-color: white;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.meter-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  color: #888;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+}
+
+.metric-item {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem;
+  background-color: #242424;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.metric-label {
+  font-size: 0.75rem;
+  color: #888;
+  margin-bottom: 0.25rem;
+}
+
+.metric-value {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #673ab7;
+}
+
 .errors-list {
   margin-top: 2rem;
   text-align: left;
@@ -174,7 +246,9 @@ h1 {
 @media (prefers-color-scheme: light) {
   .text-editor,
   .errors-list,
-  .errors-list li {
+  .errors-list li,
+  .metrics-panel,
+  .metric-item {
     background-color: #f5f5f5;
     border-color: #ddd;
   }

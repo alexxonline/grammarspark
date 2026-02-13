@@ -9,6 +9,15 @@ interface GrammarError {
   end_index: number
 }
 
+interface ReadabilityMetrics {
+  reading_level: string
+  sentence_complexity: string
+  passive_voice_density: string
+  jargon_density: string
+  fluff_score: string
+  readability_score: number
+}
+
 const TONES = [
   { key: 'casual', label: 'Casual' },
   { key: 'professional', label: 'Professional' },
@@ -31,6 +40,7 @@ type ToneKey = typeof TONES[number]['key']
 
 export function App() {
   const [errors, setErrors] = useState<GrammarError[]>([])
+  const [metrics, setMetrics] = useState<ReadabilityMetrics | null>(null)
   const [loading, setLoading] = useState(false)
   const [toneLoading, setToneLoading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -147,6 +157,7 @@ export function App() {
       const data = await response.json()
       const corrected = correctErrorIndices(data.errors, text)
       setErrors(corrected)
+      setMetrics(data.metrics)
       setPlainText(text)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
@@ -271,6 +282,44 @@ export function App() {
       </div>
 
       {error && <div class="error-message">{error}</div>}
+
+      {metrics && (
+        <div class="metrics-panel">
+          <div class="readability-meter">
+            <div class="meter-bar">
+              <div class="meter-gradient" />
+              <div class="meter-indicator" style={{ left: `${100 - metrics.readability_score}%` }} />
+            </div>
+            <div class="meter-labels">
+              <span>Clear</span>
+              <span>Dense</span>
+              <span>Hard to scan</span>
+            </div>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-item">
+              <span class="metric-label">Reading Level</span>
+              <span class="metric-value">{metrics.reading_level}</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Sentence Complexity</span>
+              <span class="metric-value">{metrics.sentence_complexity}</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Passive Voice</span>
+              <span class="metric-value">{metrics.passive_voice_density}</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Jargon</span>
+              <span class="metric-value">{metrics.jargon_density}</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Fluff</span>
+              <span class="metric-value">{metrics.fluff_score}</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {errors.length > 0 && (
         <div class="errors-list">
