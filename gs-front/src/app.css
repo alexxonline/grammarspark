@@ -65,7 +65,6 @@ h1 {
 }
 
 .analyze-btn {
-  margin-top: 1.5rem;
   padding: 0.8em 2em;
   font-size: 1.1rem;
   font-weight: 600;
@@ -75,6 +74,21 @@ h1 {
   border-radius: 8px;
   cursor: pointer;
   transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.analyze-buttons {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.missing-btn {
+  background: linear-gradient(135deg, #059669, #10b981);
+}
+
+.missing-btn:hover:not(:disabled) {
+  box-shadow: 0 4px 20px rgba(16, 185, 129, 0.4);
 }
 
 .analyze-btn:hover:not(:disabled) {
@@ -243,12 +257,55 @@ h1 {
   font-size: 0.9rem;
 }
 
+.missing-panel {
+  margin-top: 2rem;
+  text-align: left;
+  background-color: #1a1a1a;
+  padding: 1.5rem;
+  border-radius: 8px;
+  border: 2px solid #333;
+}
+
+.missing-panel h3 {
+  margin-top: 0;
+  color: #10b981;
+}
+
+.missing-panel ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.missing-panel li {
+  padding: 1rem;
+  margin-bottom: 0.5rem;
+  background-color: #242424;
+  border-radius: 6px;
+  border-left: 3px solid #10b981;
+}
+
+.missing-panel li p {
+  margin: 0.5rem 0 0 0;
+  color: #888;
+  font-size: 0.9rem;
+}
+
+.missing-category {
+  font-weight: 600;
+  color: #10b981;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
 @media (prefers-color-scheme: light) {
   .text-editor,
   .errors-list,
   .errors-list li,
   .metrics-panel,
-  .metric-item {
+  .metric-item,
+  .missing-panel,
+  .missing-panel li {
     background-color: #f5f5f5;
     border-color: #ddd;
   }

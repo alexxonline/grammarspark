@@ -18,6 +18,11 @@ interface ReadabilityMetrics {
   readability_score: number
 }
 
+interface MissingSuggestion {
+  category: string
+  suggestion: string
+}
+
 const TONES = [
   { key: 'casual', label: 'Casual' },
   { key: 'professional', label: 'Professional' },
@@ -42,9 +47,11 @@ export function App() {
   const [errors, setErrors] = useState<GrammarError[]>([])
   const [metrics, setMetrics] = useState<ReadabilityMetrics | null>(null)
   const [loading, setLoading] = useState(false)
+  const [missingLoading, setMissingLoading] = useState(false)
   const [toneLoading, setToneLoading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [hasText, setHasText] = useState(false)
+  const [missingSuggestions, setMissingSuggestions] = useState<MissingSuggestion[]>([])
   const editorRef = useRef<HTMLDivElement>(null)
   const [plainText, setPlainText] = useState('')
   const [wordCount, setWordCount] = useState(0)
@@ -142,6 +149,7 @@ export function App() {
     setLoading(true)
     setError(null)
     setErrors([])
+    setMissingSuggestions([])
 
     try {
       const response = await fetch('/api/analyze', {
@@ -165,6 +173,33 @@ export function App() {
       setLoading(false)
     }
   }, [correctErrorIndices])
+
+  const analyzeMissing = useCallback(async () => {
+    const text = editorRef.current?.textContent || ''
+    if (!text.trim()) return
+    
+    setMissingLoading(true)
+    setError(null)
+
+    try {
+      const response = await fetch('/api/missing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to analyze text')
+      }
+
+      const data = await response.json()
+      setMissingSuggestions(data.suggestions)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred')
+    } finally {
+      setMissingLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     if (errors.length > 0 && editorRef.current && plainText) {
@@ -260,13 +295,22 @@ export function App() {
 
       <div class="word-count">{wordCount} word{wordCount !== 1 ? 's' : ''}</div>
 
-      <button 
-        class="analyze-btn" 
-        onClick={analyzeText}
-        disabled={loading || !hasText}
-      >
-        {loading ? 'Analyzing...' : 'Analyze'}
-      </button>
+      <div class="analyze-buttons">
+        <button 
+          class="analyze-btn" 
+          onClick={analyzeText}
+          disabled={loading || !hasText}
+        >
+          {loading ? 'Analyzing...' : 'Analyze'}
+        </button>
+        <button 
+          class="analyze-btn missing-btn" 
+          onClick={analyzeMissing}
+          disabled={missingLoading || !hasText}
+        >
+          {missingLoading ? 'Analyzing...' : "What's missing?"}
+        </button>
+      </div>
 
       <div class="tone-buttons">
         {TONES.map(tone => (
@@ -329,6 +373,20 @@ export function App() {
               <li key={idx}>
                 <strong>"{err.original}"</strong> → <strong>"{err.suggestion}"</strong>
                 <p>{err.explanation}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {missingSuggestions.length > 0 && (
+        <div class="missing-panel">
+          <h3>What's missing</h3>
+          <ul>
+            {missingSuggestions.map((s, idx) => (
+              <li key={idx}>
+                <span class="missing-category">{s.category}</span>
+                <p>{s.suggestion}</p>
               </li>
             ))}
           </ul>

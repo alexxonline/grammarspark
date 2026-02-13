@@ -24,6 +24,13 @@ class ToneRequest(BaseModel):
     text: str
     tone: str
 
+class MissingSuggestion(BaseModel):
+    category: str
+    suggestion: str
+
+class MissingResponse(BaseModel):
+    suggestions: list[MissingSuggestion]
+
 class GrammarError(BaseModel):
     original: str
     suggestion: str
@@ -205,6 +212,69 @@ Only return the rewritten text, no additional explanation or commentary."""
         content = data["choices"][0]["message"]["content"]
         
         return ToneResponse(text=content)
+
+@app.post("/api/missing", response_model=MissingResponse)
+async def analyze_missing(request: AnalyzeRequest):
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        raise HTTPException(status_code=500, detail="OPENROUTER_API_KEY not configured")
+    
+    system_prompt = """You are a writing improvement expert. Analyze the given text and identify what's missing to make it more complete and effective. 
+
+For each suggestion, provide:
+- category: one of "Counterarguments", "Clarifications", "Missing Examples", "Missing CTA"
+- suggestion: specific, actionable suggestion
+
+Return a JSON object with "suggestions" array. Example:
+{
+  "suggestions": [
+    {
+      "category": "Counterarguments",
+      "suggestion": "Address the potential objection that this approach might be too expensive"
+    },
+    {
+      "category": "Missing Examples",
+      "suggestion": "Add a concrete example of how this works in practice"
+    }
+  ]
+}
+
+Focus on meaningful improvements. If nothing significant is missing for a category, skip it. Return at most 8 suggestions total.
+
+Only return the JSON object, no additional text."""
+
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            OPENROUTER_API_URL,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": MODEL,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": request.text}
+                ],
+                "temperature": 0.3
+            },
+            timeout=60.0
+        )
+        
+        if response.status_code != 200:
+            raise HTTPException(status_code=response.status_code, detail="OpenRouter API error")
+        
+        data = response.json()
+        content = data["choices"][0]["message"]["content"]
+        
+        import json
+        try:
+            result = json.loads(content)
+            return MissingResponse(
+                suggestions=[MissingSuggestion(**s) for s in result.get("suggestions", [])]
+            )
+        except json.JSONDecodeError:
+            return MissingResponse(suggestions=[])
 
 if __name__ == "__main__":
     import uvicorn

@@ -28,3 +28,15 @@
 ## Backend Tips
 - When extending Pydantic response models, always update all return statements that use the model to include new required fields
 - Provide default fallback values for AI-generated metrics in case parsing fails
+- New AI-powered endpoints follow the same pattern: /api/analyze, /api/tone, /api/missing - all use OpenRouter API with structured JSON responses
+
+## Frontend Tips (additional)
+- When adding buttons side by side, wrap them in a container div with flexbox (`display: flex; gap: 1rem; justify-content: center`)
+- Group related CSS styles together (e.g., all button variants, all panel styles)
+- Remember to update light mode media queries when adding new panels/components
+
+## "What's Missing" Feature
+- API endpoint: POST /api/missing
+- Returns suggestions in 4 categories: Counterarguments, Clarifications, Missing Examples, Missing CTA
+- Uses same OpenRouter API pattern with structured JSON response
+- Displayed in green-themed panel to visually distinguish from grammar errors (red)
