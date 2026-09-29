@@ -13,7 +13,7 @@ An AI-powered writing assistant that helps you improve your text with grammar an
 
 ## Tech Stack
 
-- **Backend**: Python FastAPI with OpenRouter API (Google Gemini)
+- **Backend**: Python FastAPI with OpenRouter API (Google Gemini 3.8 Flash, `google/gemini-3.8-flash`)
 - **Frontend**: Preact with Vite
 
 ## Prerequisites
@@ -33,6 +33,17 @@ An AI-powered writing assistant that helps you improve your text with grammar an
 ## Running the Application
 
 ### Backend
+
+Linux / macOS / WSL:
+
+```bash
+cd gs-back
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python main.py
+```
+
+Windows:
 
 ```bash
 cd gs-back

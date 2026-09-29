@@ -1,13 +1,22 @@
 import { useState, useCallback, useRef, useEffect } from 'preact/hooks'
 import './app.css'
 
-interface GrammarError {
+interface ApiGrammarError {
   original: string
   suggestion: string
   explanation: string
+}
+
+// Positions are computed on the client by locating `original` in the text
+interface GrammarError extends ApiGrammarError {
   start_index: number
   end_index: number
 }
+
+type AnalyzeEvent =
+  | { type: 'metrics'; metrics: ReadabilityMetrics }
+  | { type: 'grammar_error'; error: ApiGrammarError }
+  | { type: 'fail'; message: string }
 
 interface ReadabilityMetrics {
   reading_level: string
@@ -55,11 +64,13 @@ export function App() {
   const editorRef = useRef<HTMLDivElement>(null)
   const [plainText, setPlainText] = useState('')
   const [wordCount, setWordCount] = useState(0)
+  const analyzeAbortRef = useRef<AbortController | null>(null)
 
   const changeTone = useCallback(async (tone: ToneKey) => {
     const text = editorRef.current?.textContent || ''
     if (!text.trim()) return
     
+    analyzeAbortRef.current?.abort()
     setToneLoading(tone)
     setError(null)
     
@@ -70,109 +81,82 @@ export function App() {
         body: JSON.stringify({ text, tone })
       })
       
-      if (!response.ok) {
+      if (!response.ok || !response.body) {
         throw new Error('Failed to change tone')
       }
       
-      const data = await response.json()
-      if (editorRef.current) {
-        editorRef.current.textContent = data.text
-        setPlainText(data.text)
-        setWordCount(data.text.trim().split(/\s+/).filter(Boolean).length)
-      }
       setErrors([])
+      let rewritten = ''
+      for await (const chunk of readChunks(response.body)) {
+        rewritten += chunk
+        if (editorRef.current) {
+          editorRef.current.textContent = rewritten
+        }
+      }
+      setPlainText(rewritten)
+      setWordCount(countWords(rewritten))
     } catch (err) {
+      // Don't leave a half-written rewrite in the editor
+      if (editorRef.current) {
+        editorRef.current.textContent = text
+      }
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
       setToneLoading(null)
     }
   }, [])
 
-  const correctErrorIndices = useCallback((apiErrors: GrammarError[], text: string): GrammarError[] => {
-    const sortedByApiIndex = [...apiErrors].sort((a, b) => a.start_index - b.start_index)
-    const correctedErrors: GrammarError[] = []
-    const usedPositions = new Set<number>()
-    
-    sortedByApiIndex.forEach(err => {
-      let actualStart = -1
-      
-      const apiStart = Math.max(0, Math.min(err.start_index, text.length - 1))
-      const searchStart = Math.max(0, apiStart - 10)
-      const nearbyIndex = text.indexOf(err.original, searchStart)
-      if (nearbyIndex !== -1 && Math.abs(nearbyIndex - apiStart) <= 20) {
-        actualStart = nearbyIndex
-      }
-      
-      if (actualStart === -1) {
-        let searchPos = 0
-        while (searchPos < text.length) {
-          const foundIndex = text.indexOf(err.original, searchPos)
-          if (foundIndex === -1) break
-          
-          let alreadyUsed = false
-          for (const used of usedPositions) {
-            if (foundIndex >= used && foundIndex < used + err.original.length) {
-              alreadyUsed = true
-              break
-            }
-            if (used >= foundIndex && used < foundIndex + err.original.length) {
-              alreadyUsed = true
-              break
-            }
-          }
-          
-          if (!alreadyUsed) {
-            actualStart = foundIndex
-            break
-          }
-          searchPos = foundIndex + 1
-        }
-      }
-      
-      if (actualStart !== -1) {
-        correctedErrors.push({
-          ...err,
-          start_index: actualStart,
-          end_index: actualStart + err.original.length
-        })
-        usedPositions.add(actualStart)
-      }
-    })
-    
-    return correctedErrors
-  }, [])
-
   const analyzeText = useCallback(async () => {
     const text = editorRef.current?.textContent || ''
     if (!text.trim()) return
     
+    analyzeAbortRef.current?.abort()
+    const controller = new AbortController()
+    analyzeAbortRef.current = controller
+
     setLoading(true)
     setError(null)
     setErrors([])
     setMissingSuggestions([])
+    setPlainText(text)
 
     try {
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text })
+        body: JSON.stringify({ text }),
+        signal: controller.signal
       })
 
-      if (!response.ok) {
+      if (!response.ok || !response.body) {
         throw new Error('Failed to analyze text')
       }
 
-      const data = await response.json()
-      const corrected = correctErrorIndices(data.errors, text)
-      setErrors(corrected)
-      setMetrics(data.metrics)
-      setPlainText(text)
+      const found: GrammarError[] = []
+      for await (const line of readLines(response.body)) {
+        const event: AnalyzeEvent = JSON.parse(line)
+        if (event.type === 'metrics') {
+          setMetrics(event.metrics)
+        } else if (event.type === 'grammar_error') {
+          const located = locateError(event.error, text, found)
+          if (located) {
+            found.push(located)
+            setErrors([...found])
+          }
+        } else if (event.type === 'fail') {
+          throw new Error(event.message)
+        }
+      }
     } catch (err) {
+      if (controller.signal.aborted) return
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
-      setLoading(false)
+      if (analyzeAbortRef.current === controller) {
+        analyzeAbortRef.current = null
+        setLoading(false)
+      }
     }
-  }, [correctErrorIndices])
+  }, [])
 
   const analyzeMissing = useCallback(async () => {
     const text = editorRef.current?.textContent || ''
@@ -235,6 +219,7 @@ export function App() {
 
     try {
       const err: GrammarError = JSON.parse(decodeURIComponent(atob(dataError)))
+      analyzeAbortRef.current?.abort()
       const currentText = editorRef.current?.textContent || ''
       const newText = currentText.slice(0, err.start_index) + err.suggestion + currentText.slice(err.end_index)
       
@@ -274,7 +259,8 @@ export function App() {
   const handleInput = () => {
     const text = editorRef.current?.textContent || ''
     setHasText(!!text.trim())
-    setWordCount(text.trim().split(/\s+/).filter(Boolean).length)
+    setWordCount(countWords(text))
+    analyzeAbortRef.current?.abort()
     if (errors.length > 0) {
       setErrors([])
     }
@@ -400,4 +386,48 @@ function escapeHtml(text: string): string {
   const div = document.createElement('div')
   div.textContent = text
   return div.innerHTML
+}
+
+function countWords(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length
+}
+
+// Finds the first occurrence of `original` that doesn't overlap an already located error,
+// so repeated words each get their own position
+function locateError(err: ApiGrammarError, text: string, located: GrammarError[]): GrammarError | null {
+  if (!err.original) return null
+  let searchPos = 0
+  while (searchPos < text.length) {
+    const start = text.indexOf(err.original, searchPos)
+    if (start === -1) return null
+    const end = start + err.original.length
+    if (!located.some(l => start < l.end_index && l.start_index < end)) {
+      return { ...err, start_index: start, end_index: end }
+    }
+    searchPos = start + 1
+  }
+  return null
+}
+
+async function* readChunks(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) return
+    yield decoder.decode(value, { stream: true })
+  }
+}
+
+async function* readLines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  let buffer = ''
+  for await (const chunk of readChunks(body)) {
+    buffer += chunk
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      if (line.trim()) yield line
+    }
+  }
+  if (buffer.trim()) yield buffer
 }
