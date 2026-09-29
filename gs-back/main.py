@@ -72,7 +72,7 @@ TONE_PROMPTS = {
 }
 
 OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
-MODEL = "google/gemini-3-flash-preview"
+MODEL = "google/gemini-3.8-flash"
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
 async def analyze_text(request: AnalyzeRequest):
